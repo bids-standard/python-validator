@@ -381,6 +381,7 @@ def load_bvecbval(file: FileTree) -> list[list[float]]:
     with file.path_obj.open() as fobj:
         return [[float(num) for num in line.split()] for line in fobj if line.strip()]
 
+
 @attrs.define
 class _BValBVecLoader(Association):
     """Generic loader class for BVal and BVec files."""
@@ -467,7 +468,7 @@ class BVal(_BValBVecLoader):
     """Parses a BIDS ``*.bval`` file for validation context extraction."""
 
     @property
-    def values(self) -> list[float] :
+    def values(self) -> list[float]:
         """B-values contained in bval file."""
         return self.content[0]
 

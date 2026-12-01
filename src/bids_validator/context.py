@@ -402,28 +402,30 @@ class _BValBVecLoader(Association):
         return len(self.content)
 
 
-@attrs.define
-class _SidecarLoader(Association):
+class _SidecarMixin:
     """Generic loader for sidecar files."""
 
-    sidecar = attrs.field(init=False)
+    __slots__ = ()
+    _file: FileTree
 
-    def __attrs_post_init__(self):
-        self.sidecar = load_sidecar(self._file)
+    @property
+    def sidecar(self):
+        return load_sidecar(self._file)
 
 
-@attrs.define
-class _TSVLoader(Association):
+class _TSVMixin:
     """Generic loader for TSV files."""
 
-    content: Namespace = attrs.field(init=False)
+    __slots__ = ()
+    _file: FileTree
 
-    def __attrs_post_init__(self):
-        self.content = load_tsv(self._file)
+    @property
+    def content(self):
+        return load_tsv(self._file)
 
 
 @attrs.define
-class Aslcontext(_TSVLoader):
+class Aslcontext(Association, _TSVMixin):
     """Parses a BIDS ``*_aslcontext.tsv`` file for validation context extraction."""
 
     @property
@@ -483,7 +485,7 @@ class BVal(_BValBVecLoader):
 
 
 @attrs.define
-class Channels(_TSVLoader):
+class Channels(Association, _TSVMixin):
     """Parses a BIDS ``*_channels.tsv`` file for validation context extraction."""
 
     @property
@@ -561,7 +563,7 @@ class Electrodes(Association):
 
 
 @attrs.define
-class Events(_TSVLoader, _SidecarLoader):
+class Events(Association, _TSVMixin, _SidecarMixin):
     """Parses a BIDS ``*_events.tsv`` file and sidecar for validation context extraction."""
 
     @property
@@ -602,7 +604,7 @@ class Magnitude1(Association):
 
 
 @attrs.define
-class Physio(_SidecarLoader):
+class Physio(Association, _SidecarMixin):
     """Parses a BIDS ``*_physio.tsv.gz`` sidecar for validation context extraction."""
 
     def to_context(self) -> ctx.Physio:

@@ -376,18 +376,16 @@ def _walk_back(
 
 
 @cache
-def load_bvecbval(file: FileTree):
+def load_bvecbval(file: FileTree) -> list[list[float]]:
     """Load contents of a bvec or bval file."""
     with file.path_obj.open() as fobj:
-        lines = fobj.read().splitlines()
-        return [line.split(' ') for line in lines]
-
+        return [[float(num) for num in line.split()] for line in fobj if line.strip()]
 
 @attrs.define
 class _BValBVecLoader(Association):
     """Generic loader class for BVal and BVec files."""
 
-    content: list = attrs.field(init=False)
+    content: list[list[float]] = attrs.field(init=False)
 
     def __attrs_post_init__(self):
         self.content = load_bvecbval(self._file)
@@ -428,12 +426,12 @@ class Aslcontext(_TSVLoader):
     """Parses a BIDS ``*_aslcontext.tsv`` file for validation context extraction."""
 
     @property
-    def volume_type(self):
+    def volume_type(self) -> list[str]:
         """Contents of the volume_type column."""
         return self.content.volume_type
 
     @property
-    def n_rows(self):
+    def n_rows(self) -> int:
         """Number of rows in aslcontext.tsv."""
         return len(self.volume_type)
 
@@ -469,7 +467,7 @@ class BVal(_BValBVecLoader):
     """Parses a BIDS ``*.bval`` file for validation context extraction."""
 
     @property
-    def values(self):
+    def values(self) -> list[float] :
         """B-values contained in bval file."""
         return self.content[0]
 

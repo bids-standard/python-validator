@@ -52,6 +52,43 @@ for filepath in filepaths:
 Note, the file path must be relative to the root of the BIDS dataset, and a
 leading forward slash `/` must be added to the file path.
 
+## Validating a dataset, a folder or a file
+
+`is_bids` checks a path's name. To check the files themselves (names and places,
+whether they can be read, sidecar fields, tables, and the schema's rules), validate the
+dataset, or only some of its files and folders. A file checked on its own gets the
+findings a full validation gives it.
+
+From the command line (`pip install "bids_validator[cli]"`):
+
+```console
+$ bids-validator my_dataset                          # the whole dataset
+$ bids-validator my_dataset sub-01                   # one folder, and everything in it
+$ bids-validator my_dataset sub-01/anat/sub-01_T1w.nii.gz sub-02/func
+```
+
+The exit code is 1 when there is an error, 0 otherwise, and 2 for a path the dataset
+does not have.
+
+From Python:
+
+```Python
+from bidsschematools.schema import load_schema
+from bids_validator.checks import collect_issues
+from bids_validator.types.files import FileTree
+
+tree = FileTree.read_from_filesystem('my_dataset')
+schema = load_schema()
+
+issues = collect_issues(tree, schema)  # the whole dataset
+issues = collect_issues(tree, schema, paths=['sub-01/anat/sub-01_T1w.nii.gz'])
+for issue in issues:
+    print(issue.severity.value, issue.code, issue.location)
+```
+
+[docs/validation.md](docs/validation.md) describes every check, and section 2 shows
+these examples with their output.
+
 ## Acknowledgments
 
 Many contributions to the `bids-validator` were done by members of the

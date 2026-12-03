@@ -7,6 +7,7 @@ from bidsschematools.types.namespace import Namespace
 from bids_validator.checks import DATASET_CHECKS, FILE_CHECKS, FOLDER_CHECKS, collect_issues
 from bids_validator.checks.filenames import filename_issues, folder_issues
 from bids_validator.checks.integrity import dataset_integrity_issues, integrity_issues
+from bids_validator.checks.rules import rule_issues
 from bids_validator.context import Context
 from bids_validator.issues import Issue
 from bids_validator.types.files import FileTree
@@ -18,7 +19,7 @@ def test_the_order_of_the_checks() -> None:
     """Reading problems first, then the name, then the schema rules: the reference order."""
     assert DATASET_CHECKS == (dataset_integrity_issues,)
     assert FOLDER_CHECKS == (folder_issues,)
-    assert FILE_CHECKS == (integrity_issues, filename_issues)
+    assert FILE_CHECKS == (integrity_issues, filename_issues, rule_issues)
 
 
 def test_one_walk_reports_what_each_check_reports(
@@ -40,7 +41,7 @@ def test_one_walk_reports_what_each_check_reports(
     )
     assert together == apart
     codes = {code for code, _ in together}
-    assert {'MISSING_REQUIRED_ENTITY', 'EMPTY_FILE', 'NOT_INCLUDED'} <= codes
+    assert {'MISSING_REQUIRED_ENTITY', 'DUPLICATE_FILES', 'EMPTY_FILE', 'NOT_INCLUDED'} <= codes
 
 
 def test_folders_get_the_folder_checks_and_files_the_file_checks(

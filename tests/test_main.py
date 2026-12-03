@@ -56,6 +56,21 @@ def test_validate_says_so_when_there_is_nothing_wrong(
     assert 'No problems found' in capsys.readouterr().out
 
 
+def test_verbose_adds_the_schema_rule(
+    tmp_path: pathlib.Path, schema: Namespace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``-v`` shows which rule produced the finding, so a user can check the standard."""
+    clean_dataset(tmp_path)
+    (tmp_path / 'README').write_text('short')
+    tree = FileTree.read_from_filesystem(str(tmp_path))
+
+    validate(tree, schema, verbose=False)
+    assert 'rule:' not in capsys.readouterr().out
+
+    validate(tree, schema, verbose=True)
+    assert 'rule: rules.checks.general.ReadmeFileSmall' in capsys.readouterr().out
+
+
 def test_a_dataset_level_finding_has_no_file(
     tmp_path: pathlib.Path, schema: Namespace, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -72,6 +87,17 @@ def test_cli_exit_code_is_one_when_there_are_errors(
     result = runner.invoke(app, [str(broken_dataset(tmp_path))])
     assert result.exit_code == 1
     assert 'NOT_INCLUDED' in result.stdout
+
+
+def test_cli_exit_code_is_zero_with_only_warnings(
+    tmp_path: pathlib.Path, schema: Namespace
+) -> None:
+    """Warnings are shown but do not fail the build."""
+    clean_dataset(tmp_path)
+    (tmp_path / 'README').write_text('short')
+    result = runner.invoke(app, [str(tmp_path)])
+    assert result.exit_code == 0
+    assert 'README_FILE_SMALL' in result.stdout
 
 
 def test_cli_exit_code_is_zero_on_a_clean_dataset(

@@ -13,6 +13,7 @@ check                                      question it answers
 **each file** (``Context -> list``)
 :func:`.integrity_issues`                  can the file be read at all?
 :func:`.filename_issues`                   is the name, and the place, legal?
+:func:`.rule_issues`                       do the schema's rules hold (checks)?
 =========================================  ===========================================
 
 The dataset is checked first. Then :mod:`.walk` visits every file and
@@ -35,6 +36,9 @@ module                     what it holds
 :mod:`.integrity`          files that cannot be read the way their type needs
 :mod:`.filenames`          names and places of files and folders
 :mod:`.filename_rules`     which of the schema's filename rules a name matches
+:mod:`.rules`              the rule engine: which schema rules apply to a file, and
+                           which module checks each part of a rule
+:mod:`.expressions`        the ``checks`` part of a rule: expressions that must hold
 :mod:`.schema_cache`       reading something out of the schema once per schema
 =========================  =========================================================
 
@@ -54,6 +58,7 @@ from ..context import Dataset
 from ..issues import DatasetIssues, Issue
 from .filenames import filename_issues, folder_issues
 from .integrity import dataset_integrity_issues, integrity_issues
+from .rules import rule_issues
 from .walk import is_plain_folder, iter_contexts
 
 # Imported only for type hints; never imported when the program runs.
@@ -88,6 +93,7 @@ FOLDER_CHECKS: tuple[ContextCheck, ...] = (folder_issues,)
 FILE_CHECKS: tuple[ContextCheck, ...] = (
     integrity_issues,  # can it be read?            integrity.py
     filename_issues,  # legal name and place?      filenames.py
+    rule_issues,  # the schema's rules          rules.py
 )
 
 

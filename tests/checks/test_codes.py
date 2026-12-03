@@ -14,6 +14,7 @@ from bidsschematools.types.namespace import Namespace
 
 from bids_validator import context
 from bids_validator.checks import (
+    expressions,
     filenames,
     integrity,
 )
@@ -22,6 +23,7 @@ from bids_validator.issues import IssueDefinition
 CHECK_MODULES = (
     integrity,
     filenames,
+    expressions,
 )
 
 
@@ -73,6 +75,7 @@ def test_each_module_writes_out_the_codes_it_reports() -> None:
         'ALL_FILENAME_RULES_HAVE_ISSUES',
         'CASE_COLLISION',
     }
+    assert set(definitions(expressions)) == {'CHECK_ERROR'}
 
 
 def test_the_schema_entries_the_modules_read_exist(schema: Namespace) -> None:

@@ -14,7 +14,8 @@ check                                      question it answers
 :func:`.integrity_issues`                  can the file be read at all?
 :func:`.inheritance_issues`                does a deeper sidecar change a value?
 :func:`.filename_issues`                   is the name, and the place, legal?
-:func:`.rule_issues`                       do the schema's rules hold (checks, fields)?
+:func:`.rule_issues`                       do the schema's rules hold (checks, fields,
+                                           columns)?
 =========================================  ===========================================
 
 The dataset is checked first. Then :mod:`.walk` visits every file and
@@ -42,7 +43,9 @@ module                     what it holds
                            which module checks each part of a rule
 :mod:`.expressions`        the ``checks`` part of a rule: expressions that must hold
 :mod:`.fields`             the ``fields`` part: keys of sidecars and JSON files
-:mod:`.values`             one value against its schema definition (for fields)
+:mod:`.tables`             the ``columns`` parts: the columns of TSV tables
+:mod:`.values`             one value against its schema definition (for fields and
+                           tables)
 :mod:`.schema_cache`       reading something out of the schema once per schema
 =========================  =========================================================
 

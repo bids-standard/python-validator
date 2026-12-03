@@ -75,6 +75,9 @@ def test_names_read_by(expression: str, expected: set[str]) -> None:
 def test_payloads_in_the_reference_order() -> None:
     assert list(PAYLOAD_HANDLERS) == [
         'checks',
+        'columns',
+        'initial_columns',
+        'index_columns',
         'fields',
     ]
 

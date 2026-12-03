@@ -19,6 +19,7 @@ from bids_validator.checks import (
     filenames,
     inheritance,
     integrity,
+    tables,
 )
 from bids_validator.issues import IssueDefinition
 
@@ -28,6 +29,7 @@ CHECK_MODULES = (
     filenames,
     expressions,
     fields,
+    tables,
 )
 
 

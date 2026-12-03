@@ -12,6 +12,9 @@ payload               where in the schema                             checked by
 ``checks``            ``rules.checks``                                :mod:`.expressions`
 ``fields``            ``rules.sidecars``, ``rules.json``,             :mod:`.fields`
                       ``rules.dataset_metadata``
+``columns`` (and      ``rules.tabular_data``                          :mod:`.tables`
+``initial_columns``,
+``index_columns``)
 ====================  ==============================================  ====================
 
 That is the reference validator's ``applyRules.ts``: one walk over ``schema.rules``, one
@@ -42,6 +45,7 @@ from .expressions import check_issues, evaluate_or_null
 from .fields import field_issues
 from .filename_rules import hide_unused_name_parts, matching_filename_rules
 from .schema_cache import once_per_schema
+from .tables import column_issues, index_column_issues, initial_column_issues
 
 # Imported only for type hints; never imported when the program runs.
 if TYPE_CHECKING:
@@ -83,6 +87,9 @@ PayloadHandler = Callable[[str, Mapping[str, Any], 'Context'], list[Issue]]
 # (``evalMap`` in applyRules.ts). A rule with several payloads runs them in its own order.
 PAYLOAD_HANDLERS: dict[str, PayloadHandler] = {
     'checks': check_issues,
+    'columns': column_issues,
+    'initial_columns': initial_column_issues,
+    'index_columns': index_column_issues,
     'fields': field_issues,
 }
 

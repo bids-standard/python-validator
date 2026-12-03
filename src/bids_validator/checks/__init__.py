@@ -12,8 +12,9 @@ check                                      question it answers
 :func:`.folder_issues`                     is the folder's name legal?
 **each file** (``Context -> list``)
 :func:`.integrity_issues`                  can the file be read at all?
+:func:`.inheritance_issues`                does a deeper sidecar change a value?
 :func:`.filename_issues`                   is the name, and the place, legal?
-:func:`.rule_issues`                       do the schema's rules hold (checks)?
+:func:`.rule_issues`                       do the schema's rules hold (checks, fields)?
 =========================================  ===========================================
 
 The dataset is checked first. Then :mod:`.walk` visits every file and
@@ -34,11 +35,14 @@ module                     what it holds
 =========================  =========================================================
 :mod:`.walk`               which files and folders a validation visits
 :mod:`.integrity`          files that cannot be read the way their type needs
+:mod:`.inheritance`        a deeper sidecar changing a value set above it
 :mod:`.filenames`          names and places of files and folders
 :mod:`.filename_rules`     which of the schema's filename rules a name matches
 :mod:`.rules`              the rule engine: which schema rules apply to a file, and
                            which module checks each part of a rule
 :mod:`.expressions`        the ``checks`` part of a rule: expressions that must hold
+:mod:`.fields`             the ``fields`` part: keys of sidecars and JSON files
+:mod:`.values`             one value against its schema definition (for fields)
 :mod:`.schema_cache`       reading something out of the schema once per schema
 =========================  =========================================================
 
@@ -57,6 +61,7 @@ from typing import TYPE_CHECKING
 from ..context import Dataset
 from ..issues import DatasetIssues, Issue
 from .filenames import filename_issues, folder_issues
+from .inheritance import inheritance_issues
 from .integrity import dataset_integrity_issues, integrity_issues
 from .rules import rule_issues
 from .walk import is_plain_folder, iter_contexts
@@ -92,6 +97,7 @@ FOLDER_CHECKS: tuple[ContextCheck, ...] = (folder_issues,)
 # Run on every file (and directory recording) the walk visits, in this order.
 FILE_CHECKS: tuple[ContextCheck, ...] = (
     integrity_issues,  # can it be read?            integrity.py
+    inheritance_issues,  # inherited values changed?  inheritance.py
     filename_issues,  # legal name and place?      filenames.py
     rule_issues,  # the schema's rules          rules.py
 )

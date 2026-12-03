@@ -15,15 +15,19 @@ from bidsschematools.types.namespace import Namespace
 from bids_validator import context
 from bids_validator.checks import (
     expressions,
+    fields,
     filenames,
+    inheritance,
     integrity,
 )
 from bids_validator.issues import IssueDefinition
 
 CHECK_MODULES = (
     integrity,
+    inheritance,
     filenames,
     expressions,
+    fields,
 )
 
 
@@ -76,6 +80,13 @@ def test_each_module_writes_out_the_codes_it_reports() -> None:
         'CASE_COLLISION',
     }
     assert set(definitions(expressions)) == {'CHECK_ERROR'}
+    assert set(definitions(inheritance)) == {'SIDECAR_FIELD_OVERRIDE'}
+    assert set(definitions(fields)) == {
+        'SIDECAR_KEY_REQUIRED',
+        'SIDECAR_KEY_RECOMMENDED',
+        'JSON_KEY_REQUIRED',
+        'JSON_KEY_RECOMMENDED',
+    }
 
 
 def test_the_schema_entries_the_modules_read_exist(schema: Namespace) -> None:
@@ -92,6 +103,7 @@ def test_the_schema_entries_the_modules_read_exist(schema: Namespace) -> None:
         'NiftiHeaderUnreadable',
         'JsonInvalid',
         'InvalidJsonEncoding',
+        'JsonSchemaValidationError',
     }
     assert read <= set(schema['rules']['errors'].keys())
 

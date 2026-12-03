@@ -75,6 +75,7 @@ def test_names_read_by(expression: str, expected: set[str]) -> None:
 def test_payloads_in_the_reference_order() -> None:
     assert list(PAYLOAD_HANDLERS) == [
         'checks',
+        'fields',
     ]
 
 
@@ -266,3 +267,15 @@ def test_a_rule_without_a_complete_issue_reports_check_error(readme_context: Con
     rule = {'selectors': [], 'checks': ['false'], 'issue': {'level': 'error'}}
     [issue] = apply_rule('rules.checks.test.Rule', rule, readme_context)
     assert issue.code == 'CHECK_ERROR'
+
+
+def test_each_payload_of_a_rule_runs(readme_context: Context) -> None:
+    """A rule with checks AND fields reports from both, in the rule's own order."""
+    rule = {
+        'selectors': [],
+        'checks': ['false'],
+        'issue': ISSUE,
+        'fields': {'Authors': 'required'},  # README is not JSON: json is empty
+    }
+    codes = [issue.code for issue in apply_rule('rules.json.test.Rule', rule, readme_context)]
+    assert codes == ['TEST_CODE', 'JSON_KEY_REQUIRED']

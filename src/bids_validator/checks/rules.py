@@ -10,6 +10,8 @@ that knows how to check it:
 payload               where in the schema                             checked by
 ====================  ==============================================  ====================
 ``checks``            ``rules.checks``                                :mod:`.expressions`
+``fields``            ``rules.sidecars``, ``rules.json``,             :mod:`.fields`
+                      ``rules.dataset_metadata``
 ====================  ==============================================  ====================
 
 That is the reference validator's ``applyRules.ts``: one walk over ``schema.rules``, one
@@ -37,6 +39,7 @@ from bidsschematools import expressions as bst_expr
 from ..expression_language import parse, truthy
 from ..issues import Issue
 from .expressions import check_issues, evaluate_or_null
+from .fields import field_issues
 from .filename_rules import hide_unused_name_parts, matching_filename_rules
 from .schema_cache import once_per_schema
 
@@ -80,6 +83,7 @@ PayloadHandler = Callable[[str, Mapping[str, Any], 'Context'], list[Issue]]
 # (``evalMap`` in applyRules.ts). A rule with several payloads runs them in its own order.
 PAYLOAD_HANDLERS: dict[str, PayloadHandler] = {
     'checks': check_issues,
+    'fields': field_issues,
 }
 
 

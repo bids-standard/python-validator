@@ -6,9 +6,12 @@ plain function in its own module, and there are three kinds:
 =========================================  ===========================================
 check                                      question it answers
 =========================================  ===========================================
+**the dataset** (``Dataset -> list``)
+:func:`.dataset_integrity_issues`          is there a ``dataset_description.json``?
 **each folder** (``Context -> list``)
 :func:`.folder_issues`                     is the folder's name legal?
 **each file** (``Context -> list``)
+:func:`.integrity_issues`                  can the file be read at all?
 :func:`.filename_issues`                   is the name, and the place, legal?
 =========================================  ===========================================
 
@@ -29,6 +32,7 @@ Grouped by how a check works, one module per family of checks:
 module                     what it holds
 =========================  =========================================================
 :mod:`.walk`               which files and folders a validation visits
+:mod:`.integrity`          files that cannot be read the way their type needs
 :mod:`.filenames`          names and places of files and folders
 :mod:`.filename_rules`     which of the schema's filename rules a name matches
 :mod:`.schema_cache`       reading something out of the schema once per schema
@@ -49,6 +53,7 @@ from typing import TYPE_CHECKING
 from ..context import Dataset
 from ..issues import DatasetIssues, Issue
 from .filenames import filename_issues, folder_issues
+from .integrity import dataset_integrity_issues, integrity_issues
 from .walk import is_plain_folder, iter_contexts
 
 # Imported only for type hints; never imported when the program runs.
@@ -74,13 +79,14 @@ ContextCheck = Callable[['Context'], list[Issue]]
 # checks". To add a check, write the function and add it to the right tuple.
 
 # Run once, before the walk.
-DATASET_CHECKS: tuple[DatasetCheck, ...] = ()
+DATASET_CHECKS: tuple[DatasetCheck, ...] = (dataset_integrity_issues,)
 
 # Run on every plain folder the walk visits.
 FOLDER_CHECKS: tuple[ContextCheck, ...] = (folder_issues,)
 
 # Run on every file (and directory recording) the walk visits, in this order.
 FILE_CHECKS: tuple[ContextCheck, ...] = (
+    integrity_issues,  # can it be read?            integrity.py
     filename_issues,  # legal name and place?      filenames.py
 )
 

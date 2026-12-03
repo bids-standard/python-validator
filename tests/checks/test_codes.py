@@ -12,10 +12,17 @@ from types import ModuleType
 import pytest
 from bidsschematools.types.namespace import Namespace
 
-from bids_validator.checks import filenames
+from bids_validator import context
+from bids_validator.checks import (
+    filenames,
+    integrity,
+)
 from bids_validator.issues import IssueDefinition
 
-CHECK_MODULES = (filenames,)
+CHECK_MODULES = (
+    integrity,
+    filenames,
+)
 
 
 def definitions(module: ModuleType) -> dict[str, IssueDefinition]:
@@ -75,7 +82,20 @@ def test_the_schema_entries_the_modules_read_exist(schema: Namespace) -> None:
         source = Path(str(module.__file__)).read_text()
         read |= set(re.findall(r"\['errors'\]\['(\w+)'\]", source))
         read |= set(re.findall(r"_schema_error\(\s*\w+(?:\.\w+)*,\s*'(\w+)'", source))
+    read |= set(integrity.LOADER_ERRORS_IN_SCHEMA.values())
     assert read == {
         'NotIncluded',
+        'EmptyFile',
+        'NiftiHeaderUnreadable',
+        'JsonInvalid',
+        'InvalidJsonEncoding',
     }
     assert read <= set(schema['rules']['errors'].keys())
+
+
+def test_every_code_a_loader_raises_is_reported() -> None:
+    """The context's loaders raise codes; integrity must know each one."""
+    source = Path(str(context.__file__)).read_text()
+    raised = set(re.findall(r"ValidationError\(\s*'([A-Z_]+)'", source))
+    known = set(integrity.LOADER_ERRORS) | set(integrity.LOADER_ERRORS_IN_SCHEMA)
+    assert raised == known

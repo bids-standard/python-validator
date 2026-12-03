@@ -56,6 +56,15 @@ def test_validate_says_so_when_there_is_nothing_wrong(
     assert 'No problems found' in capsys.readouterr().out
 
 
+def test_a_dataset_level_finding_has_no_file(
+    tmp_path: pathlib.Path, schema: Namespace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clean_dataset(tmp_path)
+    (tmp_path / 'dataset_description.json').unlink()
+    validate(FileTree.read_from_filesystem(str(tmp_path)), schema)
+    assert 'error: MISSING_DATASET_DESCRIPTION: (dataset)' in capsys.readouterr().out
+
+
 def test_cli_exit_code_is_one_when_there_are_errors(
     tmp_path: pathlib.Path, schema: Namespace
 ) -> None:
@@ -90,7 +99,7 @@ def test_cli_reports_exactly_what_the_module_reports(
         (i.code, i.location)
         for i in collect_issues(FileTree.read_from_filesystem(str(tmp_path)), schema)
     }
-    assert len(expected) > 2, 'the fixture should produce findings, otherwise this proves nothing'
+    assert len(expected) > 3, 'the fixture should produce findings, otherwise this proves nothing'
 
     result = runner.invoke(app, [str(tmp_path)])
 

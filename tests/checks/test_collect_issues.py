@@ -6,6 +6,7 @@ from bidsschematools.types.namespace import Namespace
 
 from bids_validator.checks import DATASET_CHECKS, FILE_CHECKS, FOLDER_CHECKS, collect_issues
 from bids_validator.checks.filenames import filename_issues, folder_issues
+from bids_validator.checks.integrity import dataset_integrity_issues, integrity_issues
 from bids_validator.context import Context
 from bids_validator.issues import Issue
 from bids_validator.types.files import FileTree
@@ -15,9 +16,9 @@ from ..helpers import build, clean_dataset, findings
 
 def test_the_order_of_the_checks() -> None:
     """Reading problems first, then the name, then the schema rules: the reference order."""
-    assert DATASET_CHECKS == ()
+    assert DATASET_CHECKS == (dataset_integrity_issues,)
     assert FOLDER_CHECKS == (folder_issues,)
-    assert FILE_CHECKS == (filename_issues,)
+    assert FILE_CHECKS == (integrity_issues, filename_issues)
 
 
 def test_one_walk_reports_what_each_check_reports(
@@ -39,7 +40,7 @@ def test_one_walk_reports_what_each_check_reports(
     )
     assert together == apart
     codes = {code for code, _ in together}
-    assert {'MISSING_REQUIRED_ENTITY', 'NOT_INCLUDED'} <= codes
+    assert {'MISSING_REQUIRED_ENTITY', 'EMPTY_FILE', 'NOT_INCLUDED'} <= codes
 
 
 def test_folders_get_the_folder_checks_and_files_the_file_checks(
@@ -58,6 +59,13 @@ def test_folders_get_the_folder_checks_and_files_the_file_checks(
     assert 'sub-01/meg/sub-01_task-x_meg.ds/' in seen
     assert 'sub-01/foo/' not in seen
     assert 'sub-01/' not in seen
+
+
+def test_dataset_checks_come_first(tmp_path: pathlib.Path, schema: Namespace) -> None:
+    build(tmp_path, 'sub-01/notes.txt')
+    (tmp_path / 'dataset_description.json').unlink()
+    issues = collect_issues(FileTree.read_from_filesystem(str(tmp_path)), schema)
+    assert issues.issues[0].code == 'MISSING_DATASET_DESCRIPTION'
 
 
 def test_a_clean_dataset_is_clean(tmp_path: pathlib.Path, schema: Namespace) -> None:

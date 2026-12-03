@@ -30,7 +30,7 @@ def validate(tree: FileTree, schema: Namespace, verbose: bool = False) -> Datase
     """Run every check on the dataset and report what is wrong.
 
     The walk and every check come from :func:`~bids_validator.checks.collect_issues`
-    (names and places), so the CLI and any
+    (reading, names and places), so the CLI and any
     library caller run exactly the same checks.
 
     Parameters

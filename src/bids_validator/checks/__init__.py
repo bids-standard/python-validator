@@ -27,6 +27,12 @@ but a file to BIDS, so it gets the file checks.
 A file's context is built once and shared by every check, so whatever it has loaded
 (its sidecar, its header) is loaded once.
 
+A validation can be limited to some files and folders (``paths``). Each is then
+visited as in a full validation and gets the same checks, so it gets the same findings,
+with one difference: a wrong value in a sidecar shared by several files is reported once
+per dataset in a full validation, by the first file that inherits it, and by every file
+checked on its own.
+
 The modules of this package
 ---------------------------
 Grouped by how a check works, one module per family of checks:
@@ -57,6 +63,7 @@ schema's expressions) and :mod:`bids_validator.issues` (what a finding is).
 # Lets type hints name classes that are only imported for type checkers (below).
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
@@ -67,7 +74,7 @@ from .filenames import filename_issues, folder_issues
 from .inheritance import inheritance_issues
 from .integrity import dataset_integrity_issues, integrity_issues
 from .rules import rule_issues
-from .walk import is_plain_folder, iter_contexts
+from .walk import dataset_path, is_plain_folder, iter_contexts
 
 # Imported only for type hints; never imported when the program runs.
 if TYPE_CHECKING:
@@ -110,6 +117,7 @@ def collect_issues(
     tree: FileTree,
     schema: Namespace,
     *,
+    paths: Iterable[str | os.PathLike[str]] | None = None,
     dataset_checks: Iterable[DatasetCheck] = DATASET_CHECKS,
     folder_checks: Iterable[ContextCheck] = FOLDER_CHECKS,
     file_checks: Iterable[ContextCheck] = FILE_CHECKS,
@@ -122,6 +130,14 @@ def collect_issues(
         The dataset root, from ``FileTree.read_from_filesystem(root)``.
     schema : Namespace
         The BIDS schema to validate against, from ``bidsschematools.schema.load_schema()``.
+    paths : iterable of str or path-like, optional
+        Check only these files and folders, and everything below a folder among them;
+        the whole dataset by default. Each is relative to the dataset root, as in
+        ``['sub-01/anat/sub-01_T1w.nii.gz', 'sub-02']``. The dataset checks run only
+        when the whole dataset is checked: without ``paths``, or with the root (``'.'``)
+        among them. A path a validation never visits (an ignored file, a file inside a
+        directory recording) gets no findings; :func:`.walk.unvisited_paths` names such
+        paths.
     dataset_checks, folder_checks, file_checks : iterables of callables, optional
         The checks to run; all of them by default. Pass fewer to run only some, for
         example ``dataset_checks=(), folder_checks=(), file_checks=(filename_issues,)``.
@@ -132,14 +148,24 @@ def collect_issues(
     DatasetIssues
         The dataset's findings first, then each file's and folder's, in walk order.
 
+    Raises
+    ------
+    FileNotFoundError
+        If a path is not in the dataset.
+
     """
     dataset = Dataset(tree, schema)
     # Iterables can only be read once; tuples can be read for every file.
     folder_checks, file_checks = tuple(folder_checks), tuple(file_checks)
+    if paths is not None:
+        paths = tuple(paths)
+    # Built first, so that a path not in the dataset is refused before any check runs.
+    contexts = iter_contexts(dataset, paths=paths)
     issues = DatasetIssues()
-    for dataset_check in dataset_checks:
-        issues.extend(dataset_check(dataset))
-    for context in iter_contexts(dataset):
+    if paths is None or '' in map(dataset_path, paths):
+        for dataset_check in dataset_checks:
+            issues.extend(dataset_check(dataset))
+    for context in contexts:
         for check in folder_checks if is_plain_folder(context) else file_checks:
             issues.extend(check(context))
     return issues

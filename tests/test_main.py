@@ -137,3 +137,74 @@ def test_cli_reports_exactly_what_the_module_reports(
             reported.add((parts[1], parts[2]))
 
     assert reported == expected
+
+
+# Checking some files and folders: ``bids-validator <dataset> <path> ...``.
+
+
+def test_cli_checks_only_the_paths_given(tmp_path: pathlib.Path, schema: Namespace) -> None:
+    """A clean file shows no finding although the dataset has one elsewhere."""
+    broken_dataset(tmp_path)
+    clean = runner.invoke(app, [str(tmp_path), 'sub-01/beh/sub-01_task-rest_beh.tsv'])
+    assert clean.exit_code == 0
+    assert 'No problems found' in clean.stdout
+
+    broken = runner.invoke(app, [str(tmp_path), BROKEN, 'participants.tsv'])
+    assert broken.exit_code == 1
+    assert f'error: NOT_INCLUDED: {BROKEN}' in broken.stdout
+
+
+def test_cli_takes_paths_on_disk_inside_the_dataset(
+    tmp_path: pathlib.Path, schema: Namespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What tab completion gives (``my_dataset/sub-01/...``) works, absolute or relative."""
+    broken_dataset(tmp_path / 'ds')
+    monkeypatch.chdir(tmp_path)
+    for path in (f'ds/{BROKEN}', str(tmp_path / 'ds' / BROKEN), 'ds/sub-01'):
+        result = runner.invoke(app, ['ds', path])
+        assert result.exit_code == 1, path
+        assert f'error: NOT_INCLUDED: {BROKEN}' in result.stdout
+
+
+def test_cli_refuses_a_path_the_dataset_does_not_have(
+    tmp_path: pathlib.Path, schema: Namespace
+) -> None:
+    """A usage error (exit code 2), not a dataset error (1), and nothing is checked."""
+    broken_dataset(tmp_path)
+    result = runner.invoke(app, [str(tmp_path), 'sub-01', 'sub-07/anat'])
+    assert result.exit_code == 2
+    assert 'sub-07/anat' in result.stderr
+    assert 'NOT_INCLUDED' not in result.stdout
+
+
+def test_cli_names_a_path_it_did_not_check(tmp_path: pathlib.Path, schema: Namespace) -> None:
+    """An ignored file is not reported as clean without saying so."""
+    clean_dataset(tmp_path)
+    (tmp_path / 'sourcedata').mkdir()
+    (tmp_path / 'sourcedata/raw.dcm').write_bytes(b'')
+    result = runner.invoke(app, [str(tmp_path), 'sourcedata/raw.dcm', 'README'])
+    assert result.exit_code == 0
+    assert 'not checked: sourcedata/raw.dcm' in result.stdout
+    assert 'not checked: README' not in result.stdout
+
+
+def test_cli_with_paths_reports_what_the_module_reports(
+    tmp_path: pathlib.Path, schema: Namespace
+) -> None:
+    """The same delegation as for a whole dataset (see the test above)."""
+    broken_dataset(tmp_path)
+    (tmp_path / 'sub-01/anat').mkdir()
+    (tmp_path / 'sub-01/anat/sub-01_T1w.txt').write_bytes(b'')
+    paths = ['sub-01', 'dataset_description.json']
+    tree = FileTree.read_from_filesystem(str(tmp_path))
+    expected = {(i.code, i.location) for i in collect_issues(tree, schema, paths=paths)}
+    assert len(expected) > 1, 'the fixture should produce findings, otherwise this proves nothing'
+
+    result = runner.invoke(app, [str(tmp_path), *paths])
+
+    reported = set()
+    for line in result.stdout.splitlines():
+        parts = line.split(': ')
+        if len(parts) == 3 and parts[0] in {s.value for s in Severity}:
+            reported.add((parts[1], parts[2]))
+    assert reported == expected

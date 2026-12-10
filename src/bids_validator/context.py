@@ -5,7 +5,9 @@ from __future__ import annotations
 import gzip
 import itertools
 import struct
+from collections.abc import Iterable
 from functools import cache
+from typing import Any
 
 import attrs
 import nibabel as nb
@@ -14,6 +16,7 @@ from bidsschematools.types import context as ctx
 from bidsschematools.types.namespace import Namespace
 from upath import UPath
 
+from . import expression_language as el
 from .types import _typings as t
 from .types.files import FileTree
 
@@ -325,7 +328,7 @@ def walk_back(
     target_extensions: tuple[str, ...] = ('.json',),
     target_suffix: str | None = None,
     target_entities: tuple[str, ...] = (),
-) -> Generator[FileTree] | Generator[list[FileTree]]:
+) -> Generator[FileTree | list[FileTree]]:
     """Walk up the file tree to find associated files."""
     for file_group in _walk_back(
         source, inherit, target_extensions, target_suffix, target_entities
@@ -371,6 +374,184 @@ def _walk_back(
         if not inherit:
             break
         tree = tree.parent
+
+
+@cache
+def load_bvecbval(file: FileTree) -> list[list[float]]:
+    """Load contents of a bvec or bval file."""
+    try:
+        with file.path_obj.open(encoding='utf-8') as fobj:
+            return [[float(num) for num in line.split()] for line in fobj if line.strip()]
+    except (OSError, ValueError):
+        return []
+
+
+class _SidecarMixin:
+    """Generic loader for sidecar files."""
+
+    __slots__ = ()
+    _file: FileTree
+
+    @property
+    def sidecar(self) -> dict[str, Any]:
+        return load_sidecar(self._file)
+
+
+class _TSVMixin:
+    """Generic loader for TSV files."""
+
+    __slots__ = ()
+    _file: FileTree
+
+    @property
+    def content(self) -> Namespace:
+        return load_tsv(self._file)
+
+
+@attrs.define
+class Aslcontext(Association, _TSVMixin):
+    """Parses a BIDS ``*_aslcontext.tsv`` file for validation context extraction."""
+
+    @property
+    def volume_type(self) -> list[str] | None:
+        """Contents of the volume_type column."""
+        return self.content.get('volume_type')
+
+    @property
+    def n_rows(self) -> int:
+        """Number of rows in aslcontext.tsv."""
+        return len(self.volume_type) if self.volume_type else 0
+
+
+@attrs.define
+class BVec(Association):
+    """Parses a BIDS ``*.bvec`` file for validation context extraction."""
+
+    content: list[list[float]] = attrs.field(init=False)
+
+    def __attrs_post_init__(self) -> None:
+        self.content = load_bvecbval(self._file)
+
+    @property
+    def n_cols(self) -> int:
+        """Number of columns in bval/bvec file."""
+        return len(self.content[0]) if self.content else 0
+
+    @property
+    def n_rows(self) -> int:
+        """Number of rows in bval/bvec file."""
+        return len(self.content)
+
+
+@attrs.define
+class BVal(BVec):
+    """Parses a BIDS ``*.bval`` file for validation context extraction."""
+
+    @property
+    def values(self) -> list[float]:
+        """B-values contained in bval file."""
+        return self.content[0] if self.content else []
+
+
+@attrs.define
+class Channels(Association, _TSVMixin):
+    """Parses a BIDS ``*_channels.tsv`` file for validation context extraction."""
+
+    @property
+    def sampling_frequency(self) -> list[str] | None:
+        """Contents of the sampling_frequency column."""
+        return self.content.get('sampling_frequency')
+
+    @property
+    def short_channel(self) -> list[str] | None:
+        """Contents of the short_channel column."""
+        return self.content.get('short_channel')
+
+    @property
+    def type(self) -> list[str] | None:
+        """Contents of the type column."""
+        return self.content.get('type')
+
+
+@attrs.define
+class Coordsystems:
+    """Aggregates BIDS ``*_coordsystem.json`` files for EMG validation context extraction."""
+
+    _files: Iterable[FileTree]
+
+    paths: list[str] = attrs.field(init=False, factory=list)
+    spaces: list[str] = attrs.field(init=False, factory=list)
+    ParentCoordinateSystems: list[str] = attrs.field(init=False, factory=list)
+
+    def __attrs_post_init__(self) -> None:
+        for file in self._files:
+            self.paths.append(file.relative_path)
+
+            parts = FileParts.from_file(file)
+            if space := parts.entities.get('space'):
+                self.spaces.append(space)
+
+            sidecar = load_sidecar(file)
+            if parent := sidecar.get('ParentCoordinateSystem'):
+                self.ParentCoordinateSystems.append(parent)
+
+
+@attrs.define
+class Events(Association, _TSVMixin, _SidecarMixin):
+    """Parses a BIDS ``*_events.tsv`` file and sidecar for validation context extraction."""
+
+    @property
+    def onset(self) -> list[str] | None:
+        """Contents of the onset column."""
+        return self.content.get('onset')
+
+
+@attrs.define
+class Physio(Association, _SidecarMixin):
+    """Parses a BIDS ``*_physio.tsv.gz`` sidecar for validation context extraction."""
+
+
+# Specifies which class to use to evaluate a particular association type
+DISPATCHER = {
+    'aslcontext': Aslcontext,
+    'atlas_description': Association,
+    'bval': BVal,
+    'bvec': BVec,
+    'channels': Channels,
+    'coordsystem': Association,
+    'coordsystems': Coordsystems,
+    'electrodes': Association,
+    'events': Events,
+    'm0scan': Association,
+    'magnitude': Association,
+    'magnitude1': Association,
+    'physio': Physio,
+}
+
+# Map from schema names to walk_back arg names
+TARGET_MAP = {
+    'suffix': 'target_suffix',
+    'extension': 'target_extensions',
+    'entities': 'target_entities',
+}
+
+
+def find_association_files(
+    association_vals: Namespace, file_context: Context
+) -> FileTree | list[FileTree] | None:
+    """Find associated BIDS files matching selector rules via directory inheritance walk-back."""
+    selector_targets = {
+        func_key: val
+        for bst_key, func_key in TARGET_MAP.items()
+        if (val := getattr(association_vals.target, bst_key, None))
+    }
+
+    if all(el.interpret(rule, context=file_context) for rule in association_vals.selectors):
+        return next(
+            walk_back(file_context.file, association_vals.inherit, **selector_targets), None
+        )
+
+    return None
 
 
 @attrs.define
@@ -472,10 +653,26 @@ class Context:
         """Length of the current file in bytes."""
         return self.file.path_obj.stat().st_size
 
-    @property
+    @cached_property
     def associations(self) -> ctx.Associations:
         """Associated files, indexed by suffix, selected according to the inheritance principle."""
-        return ctx.Associations()
+        associations = {}
+
+        for key, vals in self.schema.meta.associations.items():
+            a_file = find_association_files(vals, self)
+
+            try:
+                if not a_file:
+                    continue
+                # When the target names entities, walk_back gives the candidates of one
+                # level as a list: 'coordsystems' takes them all, the others the first.
+                if isinstance(a_file, list) and key != 'coordsystems':
+                    a_file = a_file[0]
+                associations[key] = DISPATCHER[key](a_file)
+            except (ValidationError, OSError, ValueError, IndexError):
+                continue
+
+        return ctx.Associations(**associations)
 
     @property
     def columns(self) -> Namespace | None:
